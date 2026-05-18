@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background: #f6f5f1;
+  color: #0b1220;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-feature-settings: "ss01" on, "cv11" on;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+input[type="range"] {
+  accent-color: #0fa362;
+}
+
+@media (max-width: 640px) {
+  .pb-nav {
+    padding-bottom: 5.5rem;
+  }
+}
