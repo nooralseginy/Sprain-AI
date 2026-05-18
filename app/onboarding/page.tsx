@@ -6,6 +6,16 @@ import clsx from "clsx";
 import type { InjuryType } from "@/lib/protocols/types";
 import { setProfile } from "@/lib/storage";
 import { todayISO } from "@/lib/date";
+import {
+  LateralSprainIcon,
+  HighAnkleSprainIcon,
+  PostSurgicalIcon,
+  OttawaLateralMalleolusIcon,
+  OttawaMedialMalleolusIcon,
+  OttawaNavicularIcon,
+  OttawaFifthMetatarsalIcon,
+  OttawaWeightBearingIcon,
+} from "@/components/AnatomyIcon";
 
 type Step = "intro" | "injury" | "date" | "side" | "ottawa" | "gate";
 
@@ -15,6 +25,14 @@ const ottawaQuestions = [
   "Is there bone pain at the navicular (top of arch, midfoot)?",
   "Is there bone pain at the base of the 5th metatarsal (outside of foot)?",
   "Were you unable to walk 4 steps both right after the injury AND today?",
+];
+
+const ottawaIcons = [
+  OttawaLateralMalleolusIcon,
+  OttawaMedialMalleolusIcon,
+  OttawaNavicularIcon,
+  OttawaFifthMetatarsalIcon,
+  OttawaWeightBearingIcon,
 ];
 
 export default function OnboardingPage() {
@@ -94,18 +112,21 @@ export default function OnboardingPage() {
               selected={injury === "lateral"}
               title="Lateral ankle sprain"
               sub="The standard 'rolled ankle' — outer ankle ligaments (ATFL/CFL). Most common."
+              icon={<LateralSprainIcon className="h-20 w-20" />}
               onClick={() => setInjury("lateral")}
             />
             <Choice
               selected={injury === "highAnkle"}
               title="High ankle sprain (syndesmotic)"
               sub="Pain above the ankle, often from a twisting injury in sport. Slower to heal."
+              icon={<HighAnkleSprainIcon className="h-20 w-20" />}
               onClick={() => setInjury("highAnkle")}
             />
             <Choice
               selected={injury === "postSurgical"}
               title="Post-surgical or fracture"
               sub="Brostrom repair, ORIF, or healing fracture. Strict weight-bearing rules."
+              icon={<PostSurgicalIcon className="h-20 w-20" />}
               onClick={() => setInjury("postSurgical")}
             />
           </div>
@@ -181,40 +202,48 @@ export default function OnboardingPage() {
             each spot firmly with your thumb and answer honestly.
           </p>
           <div className="mt-4 space-y-3">
-            {ottawaQuestions.map((q, i) => (
-              <div
-                key={i}
-                className="rounded-xl border border-ink/10 p-3"
-              >
-                <p className="text-sm">{q}</p>
-                <div className="mt-2 flex gap-2">
-                  <YesNo
-                    selected={ottawa[i] === true}
-                    label="Yes"
-                    onClick={() =>
-                      setOttawa((a) => {
-                        const n = [...a];
-                        n[i] = true;
-                        return n;
-                      })
-                    }
-                    tone="warn"
-                  />
-                  <YesNo
-                    selected={ottawa[i] === false}
-                    label="No"
-                    onClick={() =>
-                      setOttawa((a) => {
-                        const n = [...a];
-                        n[i] = false;
-                        return n;
-                      })
-                    }
-                    tone="ok"
-                  />
+            {ottawaQuestions.map((q, i) => {
+              const Icon = ottawaIcons[i];
+              return (
+                <div
+                  key={i}
+                  className="rounded-xl border border-ink/10 p-3"
+                >
+                  <div className="flex gap-3">
+                    <div className="flex-shrink-0">
+                      <Icon className="h-20 w-20" />
+                    </div>
+                    <p className="text-sm leading-snug">{q}</p>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <YesNo
+                      selected={ottawa[i] === true}
+                      label="Yes"
+                      onClick={() =>
+                        setOttawa((a) => {
+                          const n = [...a];
+                          n[i] = true;
+                          return n;
+                        })
+                      }
+                      tone="warn"
+                    />
+                    <YesNo
+                      selected={ottawa[i] === false}
+                      label="No"
+                      onClick={() =>
+                        setOttawa((a) => {
+                          const n = [...a];
+                          n[i] = false;
+                          return n;
+                        })
+                      }
+                      tone="ok"
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <PrimaryButton
             disabled={!allOttawaAnswered}
@@ -298,24 +327,29 @@ function Choice({
   sub,
   selected,
   onClick,
+  icon,
 }: {
   title: string;
   sub: string;
   selected: boolean;
   onClick: () => void;
+  icon?: React.ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
       className={clsx(
-        "w-full rounded-xl border-2 px-4 py-3 text-left transition",
+        "flex w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition",
         selected
           ? "border-mint-500 bg-mint-50"
           : "border-ink/10 hover:border-mint-300",
       )}
     >
-      <div className="font-medium">{title}</div>
-      <div className="mt-0.5 text-xs text-ink/60">{sub}</div>
+      {icon ? <div className="flex-shrink-0">{icon}</div> : null}
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{title}</div>
+        <div className="mt-0.5 text-xs text-ink/60">{sub}</div>
+      </div>
     </button>
   );
 }
