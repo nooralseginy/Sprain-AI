@@ -13,7 +13,8 @@ Your pocket ankle physical therapist. Tell it your injury type and what week you
 - **Auto-advance detector** — when you hit every progression criterion, the app suggests moving to the next phase.
 - **Ottawa Ankle Rules safety screen** at onboarding.
 - **Red flags banner** with one-tap modal on every page.
-- Fully **client-side** — no auth, no backend, no API keys. Your data stays in your browser.
+- Fully **client-side by default** — no auth, no backend, no API keys required. Your data stays in your browser.
+- **Optional AI photo analysis** — when `ANTHROPIC_API_KEY` is configured on the server, an "Analyze with AI" button appears under each logged photo. Tapping sends a downsized copy of the photo to Anthropic and returns a structured observation card (visible swelling 0–10, bruising stage on the standard hemoglobin-breakdown progression, redness, notable findings, comparison to your prior photo). No diagnosis. Without the key set, the button never renders and the app works exactly as before.
 
 ## Run
 
@@ -23,6 +24,8 @@ npm run dev
 ```
 
 Open http://localhost:3000 on your laptop, or from your phone on the same network for camera photo uploads.
+
+To enable the optional AI photo analysis, copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. On Vercel, set the same variable in Project Settings → Environment Variables.
 
 ## Stack
 

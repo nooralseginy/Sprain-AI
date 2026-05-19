@@ -16,6 +16,7 @@ import { tests, evaluatePass } from "@/lib/tests";
 import TrendChart from "@/components/TrendChart";
 import PhotoThumb from "@/components/PhotoThumb";
 import PhotoCompare from "@/components/PhotoCompare";
+import PhotoAnalysisCard from "@/components/PhotoAnalysisCard";
 
 export default function ProgressPage() {
   const router = useRouter();
@@ -231,10 +232,20 @@ export default function ProgressPage() {
                   }}
                   className="flex-shrink-0 text-left"
                 >
-                  <PhotoThumb
-                    id={d.photoId}
-                    className="h-24 w-24 ring-2 ring-transparent hover:ring-mint-400"
-                  />
+                  <div className="relative">
+                    <PhotoThumb
+                      id={d.photoId}
+                      className="h-24 w-24 ring-2 ring-transparent hover:ring-mint-400"
+                    />
+                    {d.aiAnalysis ? (
+                      <span
+                        className="absolute right-1 top-1 rounded-full bg-mint-500 px-1.5 py-0.5 text-[9px] font-semibold text-white shadow"
+                        title="AI analysis available"
+                      >
+                        AI
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="mt-1 text-[10px] text-ink/60">
                     {formatDateShort(d.date)}
                   </div>
@@ -263,6 +274,23 @@ export default function ProgressPage() {
                 </button>
               </div>
             ) : null}
+            {compareLeft && !compareRight
+              ? (() => {
+                  const log = photoLogs.find((l) => l.photoId === compareLeft);
+                  if (!log?.aiAnalysis) return null;
+                  return (
+                    <div className="mt-4">
+                      <div className="mb-2 text-xs text-ink/60">
+                        AI analysis · {formatDateShort(log.date)}
+                      </div>
+                      <PhotoAnalysisCard
+                        analysis={log.aiAnalysis}
+                        generatedAt={log.aiAnalysisAt}
+                      />
+                    </div>
+                  );
+                })()
+              : null}
           </>
         )}
       </section>

@@ -2,6 +2,7 @@
 
 import { openDB, type IDBPDatabase } from "idb";
 import type { InjuryType } from "./protocols/types";
+import type { PhotoAnalysis } from "./ai/schema";
 
 export type Profile = {
   injuryType: InjuryType;
@@ -17,6 +18,8 @@ export type DailyLog = {
   swelling: number; // 0–10 (subjective)
   notes: string;
   photoId?: string;
+  aiAnalysis?: PhotoAnalysis;
+  aiAnalysisAt?: string;
 };
 
 export type TestResult = {

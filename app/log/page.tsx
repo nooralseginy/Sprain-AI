@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   getProfile,
+  getDailyLogs,
   getTodayDailyLog,
   upsertDailyLog,
   savePhoto,
   deletePhoto,
+  getPhaseOverride,
 } from "@/lib/storage";
-import { todayISO } from "@/lib/date";
+import { getProtocol, getPhaseByIndex, getPhaseByWeek } from "@/lib/protocols";
+import { daysSince, todayISO, weeksSince } from "@/lib/date";
 import PhotoThumb from "@/components/PhotoThumb";
+import AnalyzePhotoButton from "@/components/AnalyzePhotoButton";
+import PhotoAnalysisCard from "@/components/PhotoAnalysisCard";
+import type { PhotoAnalysis, PhotoAnalysisContext } from "@/lib/ai/schema";
 
 export default function LogPage() {
   const router = useRouter();
@@ -20,6 +26,12 @@ export default function LogPage() {
   const [swelling, setSwelling] = useState(0);
   const [notes, setNotes] = useState("");
   const [photoId, setPhotoId] = useState<string | undefined>(undefined);
+  const [aiAnalysis, setAiAnalysis] = useState<PhotoAnalysis | undefined>(
+    undefined,
+  );
+  const [aiAnalysisAt, setAiAnalysisAt] = useState<string | undefined>(
+    undefined,
+  );
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -35,8 +47,39 @@ export default function LogPage() {
       setSwelling(existing.swelling);
       setNotes(existing.notes);
       setPhotoId(existing.photoId);
+      setAiAnalysis(existing.aiAnalysis);
+      setAiAnalysisAt(existing.aiAnalysisAt);
     }
   }, [router, today]);
+
+  const analysisContext = useMemo<PhotoAnalysisContext | null>(() => {
+    if (typeof window === "undefined") return null;
+    const profile = getProfile();
+    if (!profile) return null;
+    const protocol = getProtocol(profile.injuryType);
+    const week = weeksSince(profile.injuryDate);
+    const override = getPhaseOverride();
+    const phase = override
+      ? getPhaseByIndex(protocol, override.phaseIndex)
+      : getPhaseByWeek(protocol, week);
+    const priorPhoto = priorPhotoFromLogs(today);
+    return {
+      injuryType: profile.injuryType,
+      injuryDate: profile.injuryDate,
+      weeksSinceInjury: week,
+      phaseName: phase.name,
+      injuredSide: profile.injuredSide,
+      latestPain: pain,
+      latestSwellingSelfRating: swelling,
+      hasPriorPhoto: priorPhoto !== null,
+      priorPhotoDaysAgo: priorPhoto?.daysAgo,
+    };
+  }, [today, pain, swelling, photoId]);
+
+  const priorPhotoId = useMemo(() => {
+    if (typeof window === "undefined") return undefined;
+    return priorPhotoFromLogs(today)?.photoId;
+  }, [today, photoId]);
 
   async function onPick(file: File | null) {
     if (!file) return;
@@ -45,6 +88,8 @@ export default function LogPage() {
       if (photoId) await deletePhoto(photoId);
       const newId = await savePhoto(file);
       setPhotoId(newId);
+      setAiAnalysis(undefined);
+      setAiAnalysisAt(undefined);
     } finally {
       setSaving(false);
     }
@@ -57,8 +102,25 @@ export default function LogPage() {
       swelling,
       notes: notes.trim(),
       photoId,
+      aiAnalysis,
+      aiAnalysisAt,
     });
     setSavedAt(new Date().toLocaleTimeString());
+  }
+
+  function handleAnalysis(analysis: PhotoAnalysis) {
+    const now = new Date().toISOString();
+    setAiAnalysis(analysis);
+    setAiAnalysisAt(now);
+    upsertDailyLog({
+      date: today,
+      pain,
+      swelling,
+      notes: notes.trim(),
+      photoId,
+      aiAnalysis: analysis,
+      aiAnalysisAt: now,
+    });
   }
 
   return (
@@ -147,6 +209,23 @@ export default function LogPage() {
             </label>
           )}
         </div>
+        {photoId && analysisContext ? (
+          <div className="mt-4 space-y-3">
+            <AnalyzePhotoButton
+              photoId={photoId}
+              priorPhotoId={priorPhotoId}
+              context={analysisContext}
+              existing={aiAnalysis}
+              onResult={handleAnalysis}
+            />
+            {aiAnalysis ? (
+              <PhotoAnalysisCard
+                analysis={aiAnalysis}
+                generatedAt={aiAnalysisAt}
+              />
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <section className="rounded-2xl bg-white p-5 shadow-soft">
@@ -175,6 +254,18 @@ export default function LogPage() {
       ) : null}
     </div>
   );
+}
+
+function priorPhotoFromLogs(
+  today: string,
+): { photoId: string; daysAgo: number } | null {
+  const logs = getDailyLogs();
+  const earlier = logs
+    .filter((l) => l.date < today && l.photoId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const prior = earlier[0];
+  if (!prior || !prior.photoId) return null;
+  return { photoId: prior.photoId, daysAgo: daysSince(prior.date) };
 }
 
 function SliderRow({
