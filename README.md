@@ -1,6 +1,6 @@
 # Sprain.AI
 
-Your pocket ankle physical therapist. Tell it your injury type and what week you're at, and it picks an evidence-based plan, gives you self-tests with pass/fail criteria, and tracks your progress.
+An educational ankle-rehab tracker with published protocols, self-tests, and local progress tracking.
 
 ## Features
 
