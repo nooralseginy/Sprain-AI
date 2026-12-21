@@ -1,48 +1,24 @@
 import type { Config } from "tailwindcss";
 
+// Lets opacity modifiers such as border-onfield/40 work with CSS variables.
+const mix = (name: string) =>
+  `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
-  content: [
-    "./app/**/*.{ts,tsx}",
-    "./components/**/*.{ts,tsx}",
-    "./lib/**/*.{ts,tsx}",
-  ],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#0b1220",
-        bone: "#f6f5f1",
-        mint: {
-          50: "#eafbf3",
-          100: "#cef4df",
-          400: "#46d394",
-          500: "#1cbf7a",
-          600: "#0fa362",
-          700: "#0c7d4c",
-        },
-        coral: {
-          400: "#ff7a6b",
-          500: "#ff5c47",
-          600: "#e9462f",
-        },
-        amber: {
-          400: "#fbbf24",
-          500: "#f59e0b",
-        },
+        paper: mix("--paper"),
+        ink: mix("--ink"),
+        muted: mix("--muted"),
+        line: mix("--line"),
+        sunk: mix("--sunk"),
+        field: mix("--field"),
+        onfield: mix("--onfield"),
+        alert: mix("--alert"),
       },
-      fontFamily: {
-        sans: [
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "Roboto",
-          "Inter",
-          "sans-serif",
-        ],
-      },
-      boxShadow: {
-        soft: "0 4px 24px -8px rgba(11, 18, 32, 0.18)",
-      },
+      fontFamily: { sans: ["var(--font)", "system-ui", "sans-serif"] },
     },
   },
   plugins: [],

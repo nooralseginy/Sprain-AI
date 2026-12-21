@@ -1,3 +1,5 @@
+import type { Comparison } from "../tests";
+
 export type InjuryType = "lateral" | "highAnkle" | "postSurgical";
 
 export type Exercise = {
@@ -16,6 +18,8 @@ export type Exercise = {
 export type ProgressionCriterion = {
   testId: string;
   description: string;
+  /** This phase's target, when it differs from the test's own. Must match the description. */
+  pass?: Comparison;
 };
 
 export type Phase = {

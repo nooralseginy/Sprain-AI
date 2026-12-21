@@ -45,25 +45,25 @@ export default function PhotoCompare({
     <div className="space-y-2">
       <div
         ref={wrapRef}
-        className="relative aspect-square w-full overflow-hidden rounded-2xl bg-ink/5"
+        className="relative aspect-square w-full overflow-hidden rounded-2xl bg-sunk"
       >
-        {leftUrl ? (
+        {rightUrl ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
-            src={leftUrl}
-            alt={leftLabel}
+            src={rightUrl}
+            alt={rightLabel}
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : null}
-        {rightUrl ? (
+        {leftUrl ? (
           <div
             className="absolute inset-0 overflow-hidden"
             style={{ width: `${pos}%` }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={rightUrl}
-              alt={rightLabel}
+              src={leftUrl}
+              alt={leftLabel}
               className="h-full w-[100vw] max-w-none object-cover"
               style={{ width: wrapRef.current?.clientWidth ?? 400 }}
             />
@@ -73,11 +73,11 @@ export default function PhotoCompare({
           className="pointer-events-none absolute top-0 h-full w-0.5 bg-white shadow"
           style={{ left: `calc(${pos}% - 1px)` }}
         />
-        <div className="absolute left-2 top-2 rounded-md bg-ink/70 px-2 py-0.5 text-xs text-white">
-          {rightLabel}
-        </div>
-        <div className="absolute right-2 top-2 rounded-md bg-ink/70 px-2 py-0.5 text-xs text-white">
+        <div className="absolute left-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm font-semibold text-white">
           {leftLabel}
+        </div>
+        <div className="absolute right-2 top-2 rounded-full bg-black/70 px-3 py-1 text-sm font-semibold text-white">
+          {rightLabel}
         </div>
       </div>
       <input
@@ -86,7 +86,7 @@ export default function PhotoCompare({
         max={100}
         value={pos}
         onChange={(e) => setPos(Number(e.target.value))}
-        className="w-full"
+        className="h-11 w-full accent-[var(--field)]"
         aria-label="Compare slider"
       />
     </div>

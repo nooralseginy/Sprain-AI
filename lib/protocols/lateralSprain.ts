@@ -83,15 +83,22 @@ export const lateralSprain: Protocol = {
           sourceId: "peaceAndLove",
         },
       ],
-      testIds: ["painVAS", "swellingGirth", "wblt"],
+      testIds: ["painVAS", "swellingGirth", "wblt", "walkingPain"],
       progressionCriteria: [
         {
           testId: "painVAS",
-          description: "Resting pain ≤ 2/10 and walking pain ≤ 3/10",
+          description: "Resting pain ≤ 2/10",
+          pass: { kind: "absolute-max", target: 2 },
+        },
+        {
+          testId: "walkingPain",
+          description: "Walking pain ≤ 3/10",
+          pass: { kind: "absolute-max", target: 3 },
         },
         {
           testId: "wblt",
           description: "WBLT within 3 cm of uninjured side (early ROM return)",
+          pass: { kind: "abs-diff-max", target: 3 },
         },
       ],
       warnings: [
@@ -173,13 +180,7 @@ export const lateralSprain: Protocol = {
           sourceId: "joSpt2021Cpg",
         },
       ],
-      testIds: [
-        "painVAS",
-        "swellingGirth",
-        "wblt",
-        "singleLegBalanceEO",
-        "heelRaise",
-      ],
+      testIds: ["painVAS", "swellingGirth", "wblt", "singleLegBalanceEO", "heelRaise", "walkingPain"],
       progressionCriteria: [
         { testId: "wblt", description: "WBLT within 1.5 cm of uninjured" },
         {
@@ -187,8 +188,9 @@ export const lateralSprain: Protocol = {
           description: "Single-leg balance eyes open ≥ 30 s",
         },
         {
-          testId: "painVAS",
+          testId: "walkingPain",
           description: "No pain during daily walking (≤ 1/10)",
+          pass: { kind: "absolute-max", target: 1 },
         },
       ],
       warnings: [
@@ -269,18 +271,12 @@ export const lateralSprain: Protocol = {
           sourceId: "joSpt2021Cpg",
         },
       ],
-      testIds: [
-        "wblt",
-        "singleLegBalanceEC",
-        "heelRaise",
-        "yBalanceAnt",
-        "swellingGirth",
-        "painVAS",
-      ],
+      testIds: ["wblt", "singleLegBalanceEC", "heelRaise", "yBalanceAnt", "swellingGirth", "painVAS"],
       progressionCriteria: [
         {
           testId: "heelRaise",
           description: "Single-leg heel raise ≥ 20 reps (or ≥ 85% LSI)",
+          pass: { kind: "lsi-min-or-absolute-min", lsi: 0.85, target: 20 },
         },
         {
           testId: "singleLegBalanceEC",
@@ -355,14 +351,7 @@ export const lateralSprain: Protocol = {
           sourceId: "joSpt2021Cpg",
         },
       ],
-      testIds: [
-        "sideHop",
-        "singleLegHopDistance",
-        "figureEightHop",
-        "heelRaise",
-        "yBalanceAnt",
-        "faamSport",
-      ],
+      testIds: ["sideHop", "singleLegHopDistance", "figureEightHop", "heelRaise", "yBalanceAnt", "faamSport"],
       progressionCriteria: [
         { testId: "sideHop", description: "Side-hop test < 12.88 s" },
         {

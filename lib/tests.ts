@@ -9,6 +9,7 @@ export type TestInputKind =
 
 export type Comparison =
   | { kind: "absolute-max"; target: number } // value ≤ target = pass (lower is better)
+  | { kind: "absolute-below"; target: number } // value < target = pass
   | { kind: "absolute-min"; target: number } // value ≥ target = pass
   | { kind: "lsi-min"; target: number } // injured / uninjured ≥ target (0–1) = pass
   | { kind: "abs-diff-max"; target: number } // |injured - uninjured| ≤ target = pass
@@ -40,6 +41,20 @@ export const tests: Record<string, AnkleTest> = {
     equipment: "None.",
     protocol:
       "Pick the number that best matches your current ankle pain at rest. 0 = no pain, 10 = worst imaginable.",
+    input: "scale-0-10",
+    pass: { kind: "absolute-max", target: 3 },
+    sourceId: "joSpt2021Cpg",
+    higherIsBetter: false,
+  },
+  walkingPain: {
+    id: "walkingPain",
+    name: "Walking Pain",
+    shortName: "Walking pain",
+    measure: "Pain while walking, on a 0–10 scale.",
+    unit: "/10",
+    equipment: "None.",
+    protocol:
+      "Pick the number that best matches your ankle pain while walking today, in your boot or brace if you have been told to wear one. If you are not cleared to put weight on it, skip this. 0 = no pain, 10 = worst imaginable.",
     input: "scale-0-10",
     pass: { kind: "absolute-max", target: 3 },
     sourceId: "joSpt2021Cpg",
@@ -131,7 +146,7 @@ export const tests: Record<string, AnkleTest> = {
       "Mark two parallel lines 30 cm apart on the floor. Stand on the injured leg between them. On 'go', hop laterally over one line, then back over the other = 2 reps. Complete 10 reps as fast as possible.",
     cue: "Cutoff for chronic ankle instability: > 12.88 s indicates impairment.",
     input: "single-injured",
-    pass: { kind: "absolute-max", target: 12.88 },
+    pass: { kind: "absolute-below", target: 12.88 },
     sourceId: "sideHopDocherty",
     higherIsBetter: false,
   },
@@ -261,18 +276,21 @@ export function evaluatePass(
   test: AnkleTest,
   injured: number,
   uninjured?: number,
+  c: Comparison = test.pass,
 ): boolean {
-  const c = test.pass;
   switch (c.kind) {
     case "info":
       return true;
     case "absolute-max":
       return injured <= c.target;
+    case "absolute-below":
+      return injured < c.target;
     case "absolute-min":
       return injured >= c.target;
     case "abs-diff-max":
       if (uninjured === undefined) return false;
-      return Math.abs(injured - uninjured) <= c.target;
+      // Rounded so 9.6 - 8.1 counts as exactly 1.5.
+      return Math.round(Math.abs(injured - uninjured) * 1000) / 1000 <= c.target;
     case "lsi-min": {
       if (uninjured === undefined || uninjured === 0) return false;
       const ratio = test.higherIsBetter

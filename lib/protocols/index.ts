@@ -33,4 +33,9 @@ export function getPhaseByIndex(protocol: Protocol, index: number): Phase {
   );
 }
 
+/** The target this phase sets for a test, if it sets its own. */
+export function phaseTarget(phase: Phase, testId: string) {
+  return phase.progressionCriteria.find((c) => c.testId === testId)?.pass;
+}
+
 export type { InjuryType, Phase, Protocol };

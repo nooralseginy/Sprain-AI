@@ -12,12 +12,18 @@ import {
   computeLSI,
   type AnkleTest,
   type LikertAnswer,
+  type Comparison,
 } from "@/lib/tests";
+import { phaseTarget } from "@/lib/protocols";
 import { sources } from "@/lib/protocols/sources";
 import { addTestResult, getTestResults } from "@/lib/storage";
 import { todayISO, formatDateShort } from "@/lib/date";
+import Scale from "@/components/Scale";
+import Screen, { Loading, Tick } from "@/components/Screen";
 import SymmetryBar from "@/components/SymmetryBar";
 import TrendChart from "@/components/TrendChart";
+import { num, withUnit } from "@/lib/format";
+import { useRecovery } from "@/lib/useRecovery";
 
 export default function TestRunnerPage() {
   const { testId } = useParams<{ testId: string }>();
@@ -26,11 +32,12 @@ export default function TestRunnerPage() {
 
   if (!test) {
     return (
-      <div className="space-y-4">
-        <p className="text-ink/70">Test not found.</p>
-        <Link href="/test" className="text-mint-700 underline">
-          Back to tests
-        </Link>
+      <div className="grid min-h-dvh place-items-center text-center">
+        <p>
+          That test doesn’t exist.
+          <br />
+          <Link href="/test" className="link font-semibold">Back to tests</Link>
+        </p>
       </div>
     );
   }
@@ -39,6 +46,7 @@ export default function TestRunnerPage() {
 }
 
 function Runner({ test, onDone }: { test: AnkleTest; onDone: () => void }) {
+  const { data } = useRecovery();
   const [injured, setInjured] = useState<string>("");
   const [uninjured, setUninjured] = useState<string>("");
   const [adl, setAdl] = useState<LikertAnswer[]>(
@@ -50,6 +58,10 @@ function Runner({ test, onDone }: { test: AnkleTest; onDone: () => void }) {
   const [saved, setSaved] = useState<string | null>(null);
 
   const source = sources[test.sourceId];
+  const numeric = ["single-injured", "bilateral", "lsi-bilateral", "girth-bilateral"].includes(test.input);
+
+  // Changing the answer after saving makes it a new result.
+  useEffect(() => setSaved(null), [injured, uninjured, adl, sport]);
 
   const trendData = useMemo(() => {
     const results = getTestResults().filter((r) => r.testId === test.id);
@@ -78,9 +90,10 @@ function Runner({ test, onDone }: { test: AnkleTest; onDone: () => void }) {
     }
   }
 
+  const target = (data && phaseTarget(data.phase, test.id)) ?? test.pass;
   const passNow =
     computedInjured !== null
-      ? evaluatePass(test, computedInjured, computedUninjured)
+      ? evaluatePass(test, computedInjured, computedUninjured, target)
       : null;
   const lsi =
     computedInjured !== null && computedUninjured !== undefined
@@ -107,316 +120,154 @@ function Runner({ test, onDone }: { test: AnkleTest; onDone: () => void }) {
       testId: test.id,
       injured: computedInjured,
       uninjured: computedUninjured,
-      pass: evaluatePass(test, computedInjured, computedUninjured),
+      pass: evaluatePass(test, computedInjured, computedUninjured, target),
     });
     setSaved(`${computedInjured}`);
   }
 
-  return (
-    <div className="space-y-5">
-      <header>
-        <Link
-          href="/test"
-          className="text-xs uppercase tracking-wider text-ink/50 hover:text-ink"
-        >
-          ← Tests
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">{test.name}</h1>
-      </header>
+  if (!data) return <Loading />;
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold text-ink/80">How to do it</h2>
-        <p className="mt-1 text-sm text-ink/80">{test.protocol}</p>
-        {test.cue ? (
-          <p className="mt-3 rounded-lg bg-amber-400/10 px-3 py-2 text-sm text-ink/80">
-            <span className="font-medium text-amber-500">Cue · </span>
-            {test.cue}
-          </p>
-        ) : null}
-        <p className="mt-3 text-xs text-ink/50">
-          Equipment: {test.equipment}
+  return (
+    <Screen
+      phase={data.phase.index}
+      back={{ href: "/test", label: "Tests" }}
+      field={
+        <>
+          <h1 className="mt-6 text-[clamp(2.4rem,10.5vw,3.75rem)] font-bold leading-[1.02] tracking-[-0.045em] [text-wrap:balance]">
+            {test.name}
+          </h1>
+          <p className="mt-4 text-[17px] leading-relaxed">{explainPass(test, target)}</p>
+        </>
+      }
+    >
+      <section>
+        <h2 className="h-section">How to do it</h2>
+        <p className="mt-3 text-[17px] leading-relaxed">{test.protocol}</p>
+        {test.cue ? <p className="mt-4 border-l-2 border-field pl-4 font-semibold leading-relaxed">{test.cue}</p> : null}
+        <p className="mt-4 text-[15px] text-muted">
+          You need: {test.equipment}
+          {source ? (
+            <>
+              <br />
+              <a href={source.url} target="_blank" rel="noreferrer" className="link">{source.authors} ({source.year})</a>
+            </>
+          ) : null}
         </p>
-        {source ? (
-          <a
-            href={source.url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-block text-xs text-ink/50 underline"
-          >
-            Source: {source.authors} ({source.year})
-          </a>
-        ) : null}
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold text-ink/80">Enter your result</h2>
-
+      <section className="mt-10">
         {test.input === "scale-0-10" ? (
-          <div className="mt-3">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-ink/60">
-                Pain right now
-              </span>
-              <span className="text-2xl font-semibold tabular-nums">
-                {injured === "" ? "—" : injured}
-                <span className="text-sm text-ink/50">/10</span>
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={10}
-              step={1}
-              value={injured === "" ? 0 : Number(injured)}
-              onChange={(e) => setInjured(e.target.value)}
-              className="mt-2 w-full"
-            />
-            <div className="flex justify-between text-[10px] text-ink/40">
-              <span>none</span>
-              <span>worst</span>
-            </div>
-          </div>
-        ) : null}
-
-        {test.input === "single-injured" ? (
-          <SingleNumberInput
-            label={`Injured side (${test.unit})`}
-            value={injured}
-            onChange={setInjured}
-          />
-        ) : null}
-
-        {test.input === "bilateral" || test.input === "lsi-bilateral" ? (
-          <>
-            <SingleNumberInput
-              label={`Injured side (${test.unit})`}
-              value={injured}
-              onChange={setInjured}
-            />
-            <SingleNumberInput
-              label={`Uninjured side (${test.unit})`}
-              value={uninjured}
-              onChange={setUninjured}
-            />
-          </>
-        ) : null}
-
-        {test.input === "girth-bilateral" ? (
-          <>
-            <SingleNumberInput
-              label="Injured ankle girth (cm)"
-              value={injured}
-              onChange={setInjured}
-              step={0.1}
-            />
-            <SingleNumberInput
-              label="Uninjured ankle girth (cm)"
-              value={uninjured}
-              onChange={setUninjured}
-              step={0.1}
-            />
-          </>
-        ) : null}
-
-        {test.input === "faam-adl" ? (
-          <FaamForm
-            items={faamAdlItems}
-            answers={adl}
-            setAnswers={setAdl}
-          />
-        ) : null}
-        {test.input === "faam-sport" ? (
-          <FaamForm
-            items={faamSportItems}
-            answers={sport}
-            setAnswers={setSport}
-          />
-        ) : null}
+          <Scale label={test.id === "walkingPain" ? "Pain while walking" : "Pain right now"} value={injured === "" ? null : Number(injured)} onChange={(v) => setInjured(String(v))} low="None" high="Worst" />
+        ) : (
+          <h2 className="h-section">Your result</h2>
+        )}
+        {numeric ? <NumberInput label={`Injured side (${test.unit})`} value={injured} onChange={setInjured} /> : null}
+        {numeric && test.input !== "single-injured" ? <NumberInput label={`Other side (${test.unit})`} value={uninjured} onChange={setUninjured} /> : null}
+        {test.input === "faam-adl" ? <FaamForm items={faamAdlItems} answers={adl} setAnswers={setAdl} /> : null}
+        {test.input === "faam-sport" ? <FaamForm items={faamSportItems} answers={sport} setAnswers={setSport} /> : null}
 
         {computedInjured !== null ? (
-          <div className="mt-5 space-y-3">
-            {computedUninjured !== undefined ? (
-              <SymmetryBar
-                injured={computedInjured}
-                uninjured={computedUninjured}
-                unit={test.unit}
-                higherIsBetter={test.higherIsBetter}
-              />
-            ) : null}
-            <div className="rounded-xl border border-ink/5 p-3 text-sm">
-              <div className="flex items-baseline justify-between">
-                <span className="text-ink/60">
-                  {test.input.startsWith("faam") ? "Score" : "Result"}
-                </span>
-                <span className="text-xl font-semibold tabular-nums">
-                  {formatNum(computedInjured)} {test.unit}
-                </span>
-              </div>
-              {lsi !== null ? (
-                <div className="mt-1 text-xs text-ink/60">
-                  Symmetry: {lsi}%
-                </div>
-              ) : null}
-              <div
-                className={
-                  "mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium " +
-                  (passNow
-                    ? "bg-mint-100 text-mint-700"
-                    : "bg-coral-400/15 text-coral-600")
-                }
-              >
-                {passNow ? "PASS criteria met" : "Below target"}
-              </div>
-              <p className="mt-2 text-xs text-ink/50">
-                {explainPass(test)}
-              </p>
+          <div className="mt-8" aria-live="polite">
+            <div className="flex items-end justify-between gap-4">
+              <span className="text-6xl font-bold tabular-nums leading-none tracking-[-0.05em]">
+                {num(computedInjured)}
+                <span className="ml-1 text-xl tracking-normal text-muted">{test.unit}</span>
+              </span>
+              <span className="flex items-center gap-2 font-semibold">
+                <Tick on={!!passNow} className="h-6 w-6" />
+                {passNow ? "On target" : "Below target"}
+              </span>
             </div>
+            {computedUninjured !== undefined ? (
+              <div className="mt-6">
+                <SymmetryBar injured={computedInjured} uninjured={computedUninjured} unit={test.unit} />
+                {lsi !== null ? <p className="mt-3 text-[15px] text-muted">{lsi}% of your other side</p> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
-        <button
-          onClick={save}
-          disabled={!canSave}
-          className={
-            "mt-5 w-full rounded-xl px-4 py-3 text-base font-semibold transition " +
-            (canSave
-              ? "bg-mint-500 text-white hover:bg-mint-600"
-              : "cursor-not-allowed bg-ink/10 text-ink/40")
-          }
-        >
-          Save result
+        <button onClick={save} disabled={!canSave || saved !== null} className="btn btn-main mt-8">
+          {saved !== null ? "Saved" : "Save result"}
         </button>
-        {saved ? (
-          <div className="mt-3 text-center text-sm text-mint-700">
-            Saved · view on{" "}
-            <Link href="/progress" className="underline">
-              Progress
-            </Link>
-            {" or "}
-            <button
-              type="button"
-              className="underline"
-              onClick={onDone}
-            >
-              back to tests
-            </button>
-          </div>
+        {saved !== null ? (
+          <p className="mt-4 flex justify-center gap-6 font-semibold">
+            <Link href="/progress" className="link">See progress</Link>
+            <button type="button" className="link" onClick={onDone}>Back to tests</button>
+          </p>
         ) : null}
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold text-ink/80">Your trend</h2>
-        <div className="mt-2">
-          <TrendChart
-            data={trendData}
-            unit={test.unit === "%" ? "%" : ""}
-            invert={!test.higherIsBetter}
-          />
+      <section className="mt-12">
+        <h2 className="h-section">Over time</h2>
+        <div className="mt-4">
+          <TrendChart data={trendData} unit={test.unit === "%" ? "%" : ""} label={test.shortName} />
         </div>
-        <p className="mt-2 text-[11px] text-ink/40">
-          Solid = injured · dashed = uninjured
-        </p>
+        {trendData.some((d) => d.uninjured !== undefined) ? <p className="mt-3 text-[15px] text-muted">The dashed line is your other side.</p> : null}
       </section>
-    </div>
+    </Screen>
   );
 }
 
-function SingleNumberInput({
-  label,
-  value,
-  onChange,
-  step = 0.1,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  step?: number;
-}) {
+function NumberInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="mt-3 block">
-      <span className="text-xs text-ink/60">{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        step={step}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-xl border border-ink/10 bg-bone px-4 py-2.5 text-base tabular-nums focus:border-mint-500 focus:outline-none"
-      />
+    <label className="mt-4 block">
+      <span className="text-[15px] text-muted">{label}</span>
+      <input type="number" inputMode="decimal" min="0" step="0.1" value={value} onChange={(e) => onChange(e.target.value)} className="input mt-1.5 text-2xl font-bold tabular-nums" />
     </label>
   );
 }
 
-function FaamForm({
-  items,
-  answers,
-  setAnswers,
-}: {
-  items: string[];
-  answers: LikertAnswer[];
-  setAnswers: (a: LikertAnswer[]) => void;
-}) {
-  const labels = [
-    "Unable",
-    "Extreme",
-    "Moderate",
-    "Slight",
-    "No difficulty",
-  ];
+const difficulty = ["Unable", "Extreme", "Moderate", "Slight", "None"];
+
+function FaamForm({ items, answers, setAnswers }: { items: string[]; answers: LikertAnswer[]; setAnswers: (a: LikertAnswer[]) => void }) {
+  const answered = answers.filter((a) => a !== null).length;
   return (
-    <div className="mt-3 space-y-3">
-      <p className="text-xs text-ink/50">
-        Score each activity over the past week. Skip up to 10% if not
-        applicable.
+    <div>
+      <p className="mt-2 leading-relaxed text-muted">
+        How much difficulty did you have with each over the past week? Skip up to 10% if they don’t apply. {answered} of {items.length} answered.
       </p>
       {items.map((item, i) => (
-        <div key={item} className="rounded-xl border border-ink/5 p-3">
-          <div className="text-sm">{item}</div>
-          <div className="mt-2 grid grid-cols-5 gap-1">
-            {[0, 1, 2, 3, 4].map((v) => (
+        <fieldset key={item} className="border-b border-line py-5">
+          <legend className="float-left mb-3 w-full font-semibold leading-snug">{item}</legend>
+          <div className="clear-both grid grid-cols-5 gap-1">
+            {difficulty.map((text, v) => (
               <button
                 key={v}
+                type="button"
+                aria-pressed={answers[i] === v}
                 onClick={() => {
                   const n = [...answers];
                   n[i] = v as LikertAnswer;
                   setAnswers(n);
                 }}
-                className={
-                  "rounded-md px-1 py-1.5 text-[10px] font-medium transition " +
-                  (answers[i] === v
-                    ? "bg-mint-500 text-white"
-                    : "bg-ink/5 text-ink/60 hover:bg-ink/10")
-                }
+                className={`min-h-[48px] rounded-lg text-[13px] font-semibold transition ${answers[i] === v ? "bg-field text-onfield" : "bg-sunk text-ink"}`}
               >
-                {labels[v]}
+                {text}
               </button>
             ))}
           </div>
-        </div>
+        </fieldset>
       ))}
     </div>
   );
 }
 
-function explainPass(test: AnkleTest): string {
-  const c = test.pass;
+function explainPass(test: AnkleTest, c: Comparison): string {
   switch (c.kind) {
     case "absolute-max":
-      return `Pass: result ≤ ${c.target} ${test.unit}.`;
+      return `Target: ${withUnit(c.target, test.unit)} or less.`;
+    case "absolute-below":
+      return `Target: under ${withUnit(c.target, test.unit)}.`;
     case "absolute-min":
-      return `Pass: result ≥ ${c.target} ${test.unit}.`;
+      return `Target: ${withUnit(c.target, test.unit)} or more.`;
     case "abs-diff-max":
-      return `Pass: side-to-side difference ≤ ${c.target} ${test.unit}.`;
+      return `Target: within ${withUnit(c.target, test.unit)} of your other side.`;
     case "lsi-min":
-      return `Pass: limb symmetry ≥ ${Math.round(c.target * 100)}% of uninjured side.`;
+      return `Target: at least ${Math.round(c.target * 100)}% of your other side.`;
     case "lsi-min-or-absolute-min":
-      return `Pass: ${c.target}+ ${test.unit} or ${Math.round(c.lsi * 100)}% of uninjured side.`;
+      return `Target: ${withUnit(c.target, test.unit)}, or ${Math.round(c.lsi * 100)}% of your other side.`;
     case "info":
       return "Tracked over time.";
   }
-}
-
-function formatNum(n: number): string {
-  if (Number.isInteger(n)) return String(n);
-  return n.toFixed(1);
 }

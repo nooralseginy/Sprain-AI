@@ -1,329 +1,164 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  getProfile,
-  getTestResults,
-  getDailyLogs,
-  getPhaseOverride,
-  setPhaseOverride,
-} from "@/lib/storage";
-import { getProtocol, getPhaseByWeek, getPhaseByIndex } from "@/lib/protocols";
-import { weeksSince, formatDateShort, formatDateLong } from "@/lib/date";
-import { tests, evaluatePass } from "@/lib/tests";
-import TrendChart from "@/components/TrendChart";
-import PhotoThumb from "@/components/PhotoThumb";
 import PhotoCompare from "@/components/PhotoCompare";
+import PhotoThumb from "@/components/PhotoThumb";
+import Screen, { Loading, Tick } from "@/components/Screen";
+import TrendChart from "@/components/TrendChart";
+import { formatDateShort } from "@/lib/date";
+import { phaseTitle, withUnit } from "@/lib/format";
+import { computeScore, computeStreak, KEY_FUNCTIONAL_TESTS } from "@/lib/score";
+import { setPhaseOverride } from "@/lib/storage";
+import { evaluatePass, tests } from "@/lib/tests";
+import { useRecovery } from "@/lib/useRecovery";
 
 export default function ProgressPage() {
-  const router = useRouter();
-  const [tick, setTick] = useState(0);
+  const { data, refresh } = useRecovery();
+  const [picked, setPicked] = useState<string[]>([]);
+  if (!data) return <Loading />;
+  const { protocol, phase, results, daily, exercises } = data;
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!getProfile()) router.replace("/onboarding");
-  }, [router]);
+  const score = computeScore(daily, results);
+  const streak = computeStreak(daily, exercises.map((e) => e.date));
+  const tested = (ids: string[]) => results.some((r) => ids.includes(r.testId));
+  const parts: [string, number | null][] = [
+    ["Pain", daily.length ? score.pain : null],
+    ["Swelling", daily.length ? score.swelling : null],
+    ["Function", tested(KEY_FUNCTIONAL_TESTS) ? score.function : null],
+    ["Self-report", tested(["faamAdl", "faamSport"]) ? score.selfReport : null],
+  ];
+  const untested = parts.some(([, v]) => v === null);
 
-  const data = useMemo(() => {
-    if (typeof window === "undefined") return null;
-    const profile = getProfile();
-    if (!profile) return null;
-    const protocol = getProtocol(profile.injuryType);
-    const week = weeksSince(profile.injuryDate);
-    const override = getPhaseOverride();
-    const currentPhase = override
-      ? getPhaseByIndex(protocol, override.phaseIndex)
-      : getPhaseByWeek(protocol, week);
-    const results = getTestResults();
-    const daily = getDailyLogs();
-    const photoLogs = daily.filter((d) => d.photoId);
-    return { profile, protocol, week, currentPhase, results, daily, photoLogs };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick]);
-
-  const [compareLeft, setCompareLeft] = useState<string | null>(null);
-  const [compareRight, setCompareRight] = useState<string | null>(null);
-
-  if (!data) {
-    return (
-      <div className="flex h-[60vh] items-center justify-center text-ink/40">
-        Loading…
-      </div>
-    );
-  }
-
-  const { protocol, week, currentPhase, results, daily, photoLogs } = data;
-
-  const painData = daily.map((d) => ({
-    date: formatDateShort(d.date),
-    injured: d.pain,
-  }));
-  const swellingData = daily.map((d) => ({
-    date: formatDateShort(d.date),
-    injured: d.swelling,
-  }));
-
-  const criteriaStatus = currentPhase.progressionCriteria.map((c) => {
+  const criteria = phase.progressionCriteria.map((c) => {
     const t = tests[c.testId];
-    const latest = t
-      ? [...results].reverse().find((r) => r.testId === c.testId)
-      : undefined;
-    const met = latest
-      ? evaluatePass(t!, latest.injured, latest.uninjured)
-      : false;
-    return { criterion: c, latest, met };
+    const latest = [...results].reverse().find((r) => r.testId === c.testId);
+    return { ...c, test: t, latest, met: !!t && !!latest && evaluatePass(t, latest.injured, latest.uninjured, c.pass) };
   });
-  const allMet =
-    criteriaStatus.length > 0 && criteriaStatus.every((c) => c.met);
-  const nextPhaseIdx = Math.min(
-    currentPhase.index + 1,
-    protocol.phases.length - 1,
-  );
+  const next = protocol.phases[phase.index + 1];
+  const ready = criteria.length > 0 && criteria.every((c) => c.met);
+
+  const line = (key: "pain" | "swelling") => daily.map((d) => ({ date: formatDateShort(d.date), injured: d[key] }));
+  const photos = daily.filter((d) => d.photoId);
+  // Keep the older photo on the left, whichever was tapped first.
+  const choose = (id: string) => {
+    const next = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id].slice(-2);
+    const order = photos.map((p) => p.photoId);
+    setPicked(next.sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+  };
+  const dateOf = (id: string) => formatDateShort(photos.find((p) => p.photoId === id)!.date);
 
   return (
-    <div className="space-y-6">
-      <header>
-        <Link
-          href="/"
-          className="text-xs uppercase tracking-wider text-ink/50 hover:text-ink"
-        >
-          ← Home
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Progress</h1>
-        <p className="text-sm text-ink/60">
-          Week {week} · {currentPhase.name}
-        </p>
-      </header>
-
-      {allMet && currentPhase.index < protocol.phases.length - 1 ? (
-        <section className="rounded-2xl border border-mint-400 bg-mint-50 p-4">
-          <div className="text-xs uppercase tracking-wider text-mint-700">
-            Ready to advance
-          </div>
-          <h2 className="mt-1 text-lg font-semibold">
-            You've hit every progression criterion for this phase.
-          </h2>
-          <p className="mt-1 text-sm text-ink/70">
-            Move to <b>{protocol.phases[nextPhaseIdx].name}</b>?
+    <Screen
+      phase={phase.index}
+      field={
+        <>
+          <h1 className="mt-5 text-[17px] font-semibold">Recovery score</h1>
+          <p className="mt-1 text-[clamp(6rem,30vw,9rem)] font-bold leading-[.86] tabular-nums tracking-[-0.065em] lg:text-[11rem]">{daily.length ? score.overall : "–"}</p>
+          <dl className="mt-6 grid grid-cols-4 gap-3">
+            {parts.map(([name, value]) => (
+              <div key={name}>
+                <dt className="field-soft text-[13px]">{name}</dt>
+                <dd className="text-2xl font-bold tabular-nums tracking-[-0.03em]">{value ?? "–"}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="field-soft mt-5 text-[15px] leading-relaxed">
+            {!daily.length
+              ? "Check in once to get your first score."
+              : untested
+                ? "Out of 100. Anything you haven’t tested counts as 50 for now."
+                : streak > 1
+                  ? `Out of 100. You’re on a ${streak}-day streak.`
+                  : "Out of 100, from your latest check-in and tests."}
           </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              onClick={() => {
-                setPhaseOverride({
-                  phaseIndex: nextPhaseIdx,
-                  setAt: new Date().toISOString(),
-                });
-                setTick((t) => t + 1);
-              }}
-              className="flex-1 rounded-xl bg-mint-500 px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              Advance
-            </button>
-            <button
-              onClick={() => setTick((t) => t + 1)}
-              className="flex-1 rounded-xl border border-ink/10 px-4 py-2.5 text-sm font-medium"
-            >
-              Stay for now
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold">Advancement checklist</h2>
-        {criteriaStatus.length === 0 ? (
-          <p className="mt-2 text-sm text-ink/60">
-            No formal criteria for this phase — focus on consistency.
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-2">
-            {criteriaStatus.map(({ criterion, latest, met }) => (
-              <li
-                key={criterion.testId + criterion.description}
-                className="flex items-start gap-3"
-              >
-                <span
-                  className={
-                    "mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full " +
-                    (met
-                      ? "bg-mint-500 text-white"
-                      : "bg-ink/10 text-ink/40")
-                  }
-                >
-                  {met ? "✓" : ""}
-                </span>
-                <div className="text-sm">
-                  <div className="font-medium">{criterion.description}</div>
-                  <div className="text-xs text-ink/50">
-                    Test: {tests[criterion.testId]?.shortName ?? criterion.testId}
-                    {latest ? (
-                      <>
-                        {" · last: "}
-                        <span className="tabular-nums">
-                          {formatNum(latest.injured)}
-                        </span>{" "}
-                        {tests[criterion.testId]?.unit}
-                      </>
-                    ) : (
-                      " · no result yet"
-                    )}
-                  </div>
-                </div>
+        </>
+      }
+    >
+      <section>
+        <h2 className="h-section">{ready && next ? "Ready to move on" : next ? "Before the next phase" : "Before full sport"}</h2>
+        {ready && next ? (
+          <>
+            <p className="mt-2 leading-relaxed">You’ve met every goal for {phaseTitle(phase)}. Next is <b>{phaseTitle(next)}</b>.</p>
+            <button onClick={() => { setPhaseOverride({ phaseIndex: next.index, setAt: new Date().toISOString() }); refresh(); window.scrollTo(0, 0); }} className="btn btn-main mt-5">Move to the next phase</button>
+          </>
+        ) : null}
+        {criteria.length ? (
+          <ul className="mt-3">
+            {criteria.map((c) => (
+              <li key={c.testId + c.description}>
+                <Link href={`/test/${c.testId}`} className="row">
+                  <Tick on={c.met} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">{c.description}</span>
+                    <span className="block text-[15px] text-muted">{c.latest && c.test ? `Last result ${withUnit(c.latest.injured, c.test.unit)}` : "Not tested yet"}</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="mt-2 leading-relaxed text-muted">There’s no test for this phase. Consistency is what counts.</p>
         )}
-        {!allMet ? (
-          <Link
-            href="/test"
-            className="mt-4 inline-block text-sm text-mint-700 underline"
-          >
-            Run a test →
-          </Link>
-        ) : null}
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold">Pain (0–10)</h2>
-        <div className="mt-2">
-          <TrendChart data={painData} unit="" target={3} invert />
-        </div>
+      <section className="mt-12">
+        <h2 className="h-section">This phase</h2>
+        <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed marker:text-muted">{phase.goals.map((g) => <li key={g}>{g}</li>)}</ul>
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold">Swelling self-rating (0–10)</h2>
-        <div className="mt-2">
-          <TrendChart data={swellingData} unit="" invert />
-        </div>
+      <section className="mt-12">
+        <h2 className="h-section">Pain</h2>
+        <div className="mt-4"><TrendChart data={line("pain")} domain={[0, 10]} label="Pain out of 10" /></div>
+      </section>
+      <section className="mt-12">
+        <h2 className="h-section">Swelling</h2>
+        <div className="mt-4"><TrendChart data={line("swelling")} domain={[0, 10]} label="Swelling out of 10" /></div>
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold">Photos</h2>
-        {photoLogs.length === 0 ? (
-          <p className="mt-2 text-sm text-ink/60">
-            No photos yet —{" "}
-            <Link href="/log" className="underline">
-              add one in your daily log
-            </Link>
-            .
-          </p>
+      <section className="mt-12">
+        <h2 className="h-section">Photos</h2>
+        {photos.length === 0 ? (
+          <p className="mt-2 text-muted">Add one when you <Link href="/log" className="link">check in</Link>.</p>
         ) : (
           <>
-            <div className="mt-3 flex gap-3 overflow-x-auto pb-2">
-              {photoLogs.map((d) => (
-                <button
-                  key={d.date}
-                  onClick={() => {
-                    if (!compareLeft) {
-                      setCompareLeft(d.photoId ?? null);
-                    } else if (
-                      !compareRight &&
-                      d.photoId &&
-                      d.photoId !== compareLeft
-                    ) {
-                      setCompareRight(d.photoId);
-                    } else {
-                      setCompareLeft(d.photoId ?? null);
-                      setCompareRight(null);
-                    }
-                  }}
-                  className="flex-shrink-0 text-left"
-                >
-                  <PhotoThumb
-                    id={d.photoId}
-                    className="h-24 w-24 ring-2 ring-transparent hover:ring-mint-400"
-                  />
-                  <div className="mt-1 text-[10px] text-ink/60">
-                    {formatDateShort(d.date)}
-                  </div>
-                </button>
-              ))}
+            {photos.length > 1 ? <p className="mt-1 text-muted">Pick two to compare.</p> : null}
+            <div className="-mx-6 mt-4 flex gap-3 overflow-x-auto px-6 py-1">
+              {photos.map((d) => {
+                const id = d.photoId!;
+                const on = picked.includes(id);
+                return (
+                  <button key={id} aria-pressed={on} onClick={() => choose(id)} className="flex-none text-left text-sm text-muted">
+                    <PhotoThumb id={id} alt={`Ankle on ${formatDateShort(d.date)}`} className={`h-28 w-28 ${on ? "outline outline-[3px] outline-field" : ""}`} />
+                    <span className="mt-1.5 block">{formatDateShort(d.date)}</span>
+                  </button>
+                );
+              })}
             </div>
-            <p className="mt-1 text-[11px] text-ink/40">
-              Tap two photos to compare side-by-side.
-            </p>
-            {compareLeft && compareRight ? (
-              <div className="mt-4">
-                <PhotoCompare
-                  leftId={compareLeft}
-                  rightId={compareRight}
-                  leftLabel={dateOf(photoLogs, compareLeft)}
-                  rightLabel={dateOf(photoLogs, compareRight)}
-                />
-                <button
-                  onClick={() => {
-                    setCompareLeft(null);
-                    setCompareRight(null);
-                  }}
-                  className="mt-2 text-xs text-ink/50 underline"
-                >
-                  Clear comparison
-                </button>
-              </div>
-            ) : null}
+            {picked.length === 2 ? <div className="mt-5"><PhotoCompare key={picked.join()} leftId={picked[0]} rightId={picked[1]} leftLabel={dateOf(picked[0])} rightLabel={dateOf(picked[1])} /></div> : null}
           </>
         )}
       </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <h2 className="text-sm font-semibold">Recent test history</h2>
-        {results.length === 0 ? (
-          <p className="mt-2 text-sm text-ink/60">
-            No test results yet — try the{" "}
-            <Link href="/test" className="underline">
-              self-tests
-            </Link>
-            .
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-ink/5">
+      {results.length ? (
+        <section className="mt-12">
+          <h2 className="h-section">Recent tests</h2>
+          <ul className="mt-2">
             {[...results].reverse().slice(0, 12).map((r) => {
               const t = tests[r.testId];
               return (
-                <li
-                  key={r.id}
-                  className="flex items-center justify-between gap-3 py-2 text-sm"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium">{t?.shortName ?? r.testId}</div>
-                    <div className="text-xs text-ink/50">
-                      {formatDateLong(r.date)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="tabular-nums">
-                      {formatNum(r.injured)} {t?.unit}
-                    </div>
-                    <div
-                      className={
-                        "text-[10px] font-medium " +
-                        (r.pass ? "text-mint-700" : "text-coral-500")
-                      }
-                    >
-                      {r.pass ? "PASS" : "below"}
-                    </div>
-                  </div>
+                <li key={r.id} className="row">
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{t?.shortName ?? r.testId}</span>
+                    <span className="block text-[15px] text-muted">{formatDateShort(r.date)}, {r.pass ? "on target" : "below target"}</span>
+                  </span>
+                  <span className="text-xl font-bold tabular-nums tracking-[-0.03em]">{withUnit(r.injured, t?.unit ?? "")}</span>
                 </li>
               );
             })}
           </ul>
-        )}
-      </section>
-    </div>
+        </section>
+      ) : null}
+    </Screen>
   );
-}
-
-function dateOf(
-  logs: { date: string; photoId?: string }[],
-  photoId: string,
-): string {
-  const m = logs.find((l) => l.photoId === photoId);
-  return m ? formatDateShort(m.date) : "";
-}
-
-function formatNum(n: number): string {
-  if (Number.isInteger(n)) return String(n);
-  return n.toFixed(1);
 }

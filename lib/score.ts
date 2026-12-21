@@ -11,7 +11,7 @@ export type ScoreBreakdown = {
   selfReport: number;
 };
 
-const KEY_FUNCTIONAL_TESTS = [
+export const KEY_FUNCTIONAL_TESTS = [
   "heelRaise",
   "singleLegBalanceEO",
   "singleLegBalanceEC",

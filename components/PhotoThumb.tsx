@@ -35,7 +35,7 @@ export default function PhotoThumb({
     return (
       <div
         className={
-          "flex items-center justify-center rounded-xl bg-ink/5 text-xs text-ink/40 " +
+          "flex items-center justify-center rounded-2xl bg-sunk text-sm text-muted " +
           (className ?? "")
         }
       >
@@ -44,14 +44,14 @@ export default function PhotoThumb({
     );
   }
   if (!url) {
-    return <div className={"animate-pulse rounded-xl bg-ink/10 " + (className ?? "")} />;
+    return <div className={"animate-pulse rounded-2xl bg-sunk " + (className ?? "")} />;
   }
   return (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       src={url}
       alt={alt}
-      className={"rounded-xl object-cover " + (className ?? "")}
+      className={"rounded-2xl object-cover " + (className ?? "")}
     />
   );
 }

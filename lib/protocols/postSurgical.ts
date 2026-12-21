@@ -141,12 +141,17 @@ export const postSurgical: Protocol = {
           sourceId: "brostromMgh",
         },
       ],
-      testIds: ["painVAS", "swellingGirth", "wblt"],
+      testIds: ["painVAS", "swellingGirth", "wblt", "walkingPain"],
       progressionCriteria: [
-        { testId: "wblt", description: "WBLT within 3 cm of uninjured side" },
         {
-          testId: "painVAS",
+          testId: "wblt",
+          description: "WBLT within 3 cm of uninjured side",
+          pass: { kind: "abs-diff-max", target: 3 },
+        },
+        {
+          testId: "walkingPain",
           description: "Walking in boot pain ≤ 2/10",
+          pass: { kind: "absolute-max", target: 2 },
         },
       ],
       warnings: [
@@ -215,15 +220,13 @@ export const postSurgical: Protocol = {
           sourceId: "brostromMgh",
         },
       ],
-      testIds: [
-        "wblt",
-        "heelRaise",
-        "singleLegBalanceEO",
-        "singleLegBalanceEC",
-        "painVAS",
-      ],
+      testIds: ["wblt", "heelRaise", "singleLegBalanceEO", "singleLegBalanceEC", "painVAS"],
       progressionCriteria: [
-        { testId: "heelRaise", description: "Single-leg heel raise ≥ 15 reps" },
+        {
+          testId: "heelRaise",
+          description: "Single-leg heel raise ≥ 15 reps",
+          pass: { kind: "absolute-min", target: 15 },
+        },
         {
           testId: "singleLegBalanceEO",
           description: "Eyes-open single-leg balance ≥ 30 s",
@@ -291,13 +294,7 @@ export const postSurgical: Protocol = {
           sourceId: "brostromMgh",
         },
       ],
-      testIds: [
-        "heelRaise",
-        "yBalanceAnt",
-        "sideHop",
-        "singleLegHopDistance",
-        "faamSport",
-      ],
+      testIds: ["heelRaise", "yBalanceAnt", "sideHop", "singleLegHopDistance", "faamSport"],
       progressionCriteria: [
         {
           testId: "singleLegHopDistance",

@@ -66,11 +66,12 @@ export const highAnkleSprain: Protocol = {
           sourceId: "syndesmoticReview",
         },
       ],
-      testIds: ["painVAS", "swellingGirth"],
+      testIds: ["painVAS", "swellingGirth", "walkingPain"],
       progressionCriteria: [
         {
-          testId: "painVAS",
+          testId: "walkingPain",
           description: "Walking pain in boot ≤ 2/10",
+          pass: { kind: "absolute-max", target: 2 },
         },
       ],
       warnings: [
@@ -151,22 +152,21 @@ export const highAnkleSprain: Protocol = {
           sourceId: "syndesmoticReview",
         },
       ],
-      testIds: [
-        "painVAS",
-        "swellingGirth",
-        "wblt",
-        "singleLegBalanceEO",
-        "heelRaise",
-      ],
+      testIds: ["painVAS", "swellingGirth", "wblt", "singleLegBalanceEO", "heelRaise", "walkingPain"],
       progressionCriteria: [
-        { testId: "wblt", description: "WBLT within 2 cm of uninjured side" },
+        {
+          testId: "wblt",
+          description: "WBLT within 2 cm of uninjured side",
+          pass: { kind: "abs-diff-max", target: 2 },
+        },
         {
           testId: "singleLegBalanceEO",
           description: "Eyes-open single-leg balance ≥ 30 s",
         },
         {
-          testId: "painVAS",
+          testId: "walkingPain",
           description: "Walking unbooted with no pain (≤ 1/10)",
+          pass: { kind: "absolute-max", target: 1 },
         },
       ],
       warnings: [
@@ -232,15 +232,13 @@ export const highAnkleSprain: Protocol = {
           sourceId: "syndesmoticReview",
         },
       ],
-      testIds: [
-        "wblt",
-        "heelRaise",
-        "singleLegBalanceEC",
-        "yBalanceAnt",
-        "painVAS",
-      ],
+      testIds: ["wblt", "heelRaise", "singleLegBalanceEC", "yBalanceAnt", "painVAS"],
       progressionCriteria: [
-        { testId: "heelRaise", description: "Single-leg heel raise ≥ 20 reps" },
+        {
+          testId: "heelRaise",
+          description: "Single-leg heel raise ≥ 20 reps",
+          pass: { kind: "absolute-min", target: 20 },
+        },
         {
           testId: "singleLegBalanceEC",
           description: "Eyes-closed single-leg balance ≥ 10 s",
@@ -301,12 +299,7 @@ export const highAnkleSprain: Protocol = {
           sourceId: "syndesmoticReview",
         },
       ],
-      testIds: [
-        "sideHop",
-        "singleLegHopDistance",
-        "figureEightHop",
-        "faamSport",
-      ],
+      testIds: ["sideHop", "singleLegHopDistance", "figureEightHop", "faamSport"],
       progressionCriteria: [
         { testId: "sideHop", description: "Side-hop < 12.88 s" },
         {

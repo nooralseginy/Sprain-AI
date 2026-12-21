@@ -1,216 +1,93 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import {
-  getProfile,
-  getTodayDailyLog,
-  upsertDailyLog,
-  savePhoto,
-  deletePhoto,
-} from "@/lib/storage";
-import { todayISO } from "@/lib/date";
 import PhotoThumb from "@/components/PhotoThumb";
+import Scale from "@/components/Scale";
+import Screen, { Loading } from "@/components/Screen";
+import { deletePhoto, getTodayDailyLog, savePhoto, upsertDailyLog } from "@/lib/storage";
+import { useRecovery } from "@/lib/useRecovery";
 
 export default function LogPage() {
   const router = useRouter();
-  const [today] = useState(todayISO());
-  const [pain, setPain] = useState(0);
-  const [swelling, setSwelling] = useState(0);
+  const { data } = useRecovery();
+  const [pain, setPain] = useState<number | null>(null);
+  const [swelling, setSwelling] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
-  const [photoId, setPhotoId] = useState<string | undefined>(undefined);
+  const [photoId, setPhotoId] = useState<string>();
   const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  const saved = useRef<string>();
+  const today = data?.today;
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!getProfile()) {
-      router.replace("/onboarding");
-      return;
-    }
-    const existing = getTodayDailyLog(today);
-    if (existing) {
-      setPain(existing.pain);
-      setSwelling(existing.swelling);
-      setNotes(existing.notes);
-      setPhotoId(existing.photoId);
-    }
-  }, [router, today]);
+    const log = today ? getTodayDailyLog(today) : null;
+    if (!log) return;
+    setPain(log.pain);
+    setSwelling(log.swelling);
+    setNotes(log.notes);
+    setPhotoId(log.photoId);
+    saved.current = log.photoId;
+  }, [today]);
 
-  async function onPick(file: File | null) {
-    if (!file) return;
+  if (!data) return <Loading />;
+
+  // The saved photo is only deleted once its replacement is saved.
+  async function change(file?: File) {
     setSaving(true);
+    setError(false);
     try {
-      if (photoId) await deletePhoto(photoId);
-      const newId = await savePhoto(file);
-      setPhotoId(newId);
+      const next = file ? await savePhoto(file) : undefined;
+      if (photoId && photoId !== saved.current) await deletePhoto(photoId);
+      setPhotoId(next);
+    } catch {
+      setError(true);
     } finally {
       setSaving(false);
     }
   }
 
-  function save() {
-    upsertDailyLog({
-      date: today,
-      pain,
-      swelling,
-      notes: notes.trim(),
-      photoId,
-    });
-    setSavedAt(new Date().toLocaleTimeString());
+  async function save() {
+    if (pain === null || swelling === null) return;
+    upsertDailyLog({ date: data!.today, pain, swelling, notes: notes.trim(), photoId });
+    if (saved.current && saved.current !== photoId) await deletePhoto(saved.current);
+    router.push("/");
   }
 
   return (
-    <div className="space-y-5">
-      <header>
-        <Link
-          href="/"
-          className="text-xs uppercase tracking-wider text-ink/50 hover:text-ink"
-        >
-          ← Home
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold">Daily log</h1>
-        <p className="text-sm text-ink/60">
-          One-minute check-in. Photo, pain, swelling, notes.
-        </p>
-      </header>
+    <Screen
+      phase={data.phase.index}
+      back={{ href: "/", label: "Today" }}
+      field={<h1 className="mt-6 text-[clamp(3rem,14vw,5rem)] font-bold leading-[.95] tracking-[-0.055em]">How is it today?</h1>}
+    >
+      <div className="space-y-10">
+        <Scale label="Pain" value={pain} onChange={setPain} low="None" high="Worst" />
+        <Scale label="Swelling" value={swelling} onChange={setSwelling} low="None" high="Very swollen" />
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <SliderRow
-          label="Pain right now"
-          value={pain}
-          onChange={setPain}
-          hintLow="none"
-          hintHigh="worst"
-        />
-        <SliderRow
-          label="Swelling (subjective)"
-          value={swelling}
-          onChange={setSwelling}
-          hintLow="none"
-          hintHigh="balloon"
-        />
-        <p className="mt-2 text-xs text-ink/50">
-          Tip: use the figure-of-8 girth test on the self-test page for an
-          objective swelling measurement (cm).
-        </p>
-      </section>
-
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-ink/80">Photo</h2>
-          {photoId ? (
-            <button
-              onClick={async () => {
-                if (photoId) await deletePhoto(photoId);
-                setPhotoId(undefined);
-              }}
-              className="text-xs text-coral-500 underline"
-            >
-              Remove
-            </button>
-          ) : null}
-        </div>
-        <p className="mt-1 text-xs text-ink/50">
-          Same angle each day = best comparison. Stored only in your browser.
-        </p>
-        <div className="mt-3">
-          {photoId ? (
-            <PhotoThumb id={photoId} className="aspect-square w-full" />
-          ) : (
-            <label className="flex aspect-square w-full cursor-pointer items-center justify-center rounded-2xl border-2 border-dashed border-ink/15 text-ink/40 hover:border-mint-400 hover:text-mint-600">
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) =>
-                  onPick(e.target.files ? e.target.files[0] : null)
-                }
-              />
-              <div className="text-center">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="mx-auto h-8 w-8"
-                >
-                  <path d="M3 7a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-                <div className="mt-2 text-sm">
-                  {saving ? "Saving…" : "Tap to take/upload photo"}
-                </div>
-              </div>
+        <section>
+          <h2 className="h-section">Photo</h2>
+          <p className="mt-1 text-muted">Use the same angle each day. Photos stay in this browser.</p>
+          {photoId ? <PhotoThumb id={photoId} className="mt-4 aspect-[4/3] w-full" /> : null}
+          <div className="mt-4 flex gap-3">
+            <label className="btn btn-quiet cursor-pointer focus-within:outline focus-within:outline-2">
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) change(f); }} />
+              {saving ? "Saving…" : photoId ? "Replace" : "Take a photo"}
             </label>
-          )}
-        </div>
-      </section>
+            {photoId ? <button onClick={() => change()} className="btn btn-quiet text-alert">Remove</button> : null}
+          </div>
+          {error ? <p className="mt-3 text-alert">That photo couldn’t be saved. Try again.</p> : null}
+        </section>
 
-      <section className="rounded-2xl bg-white p-5 shadow-soft">
         <label className="block">
-          <span className="text-sm font-semibold text-ink/80">Notes</span>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={4}
-            placeholder="Slept poorly, felt stiff this morning…"
-            className="mt-2 w-full rounded-xl border border-ink/10 bg-bone px-3 py-2.5 text-sm focus:border-mint-500 focus:outline-none"
-          />
+          <span className="h-section">Notes</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Stiff this morning, better after walking" className="input mt-3 placeholder:text-muted" />
         </label>
-      </section>
 
-      <button
-        onClick={save}
-        className="w-full rounded-xl bg-mint-500 px-4 py-3 text-base font-semibold text-white shadow-soft hover:bg-mint-600"
-      >
-        Save today's log
-      </button>
-      {savedAt ? (
-        <div className="text-center text-sm text-mint-700">
-          Saved at {savedAt}
+        <div>
+          <button onClick={save} disabled={pain === null || swelling === null || saving} className="btn btn-main">Save check-in</button>
+          {pain === null || swelling === null ? <p className="mt-3 text-center text-muted">Choose a number for pain and swelling to save.</p> : null}
         </div>
-      ) : null}
-    </div>
-  );
-}
-
-function SliderRow({
-  label,
-  value,
-  onChange,
-  hintLow,
-  hintHigh,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  hintLow: string;
-  hintHigh: string;
-}) {
-  return (
-    <div className="py-2">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm text-ink/70">{label}</span>
-        <span className="text-2xl font-semibold tabular-nums">
-          {value}
-          <span className="text-sm text-ink/50">/10</span>
-        </span>
       </div>
-      <input
-        type="range"
-        min={0}
-        max={10}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-2 w-full"
-      />
-      <div className="flex justify-between text-[10px] text-ink/40">
-        <span>{hintLow}</span>
-        <span>{hintHigh}</span>
-      </div>
-    </div>
+    </Screen>
   );
 }
