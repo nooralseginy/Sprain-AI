@@ -86,7 +86,7 @@ export default function OnboardingPage() {
             <Step title="When was it?" onNext={() => go("side")} disabled={!date}>
               <label className="block text-[17px] leading-relaxed">
                 The date of your injury, or of your surgery if you had one.
-                <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className="input mt-5 font-semibold" />
+                <input type="date" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} className="input input-onfield mt-5 font-semibold" />
               </label>
             </Step>
           ) : null}

@@ -16,7 +16,7 @@ export default function Screen({
   children: React.ReactNode;
 }) {
   return (
-    <div data-phase={phase} className="min-h-dvh lg:grid lg:grid-cols-[minmax(400px,5fr)_7fr]">
+    <div data-phase={phase} className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(400px,5fr)_7fr]">
       <header className="field px-6 pb-8 pt-[max(18px,env(safe-area-inset-top))] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto lg:px-12 lg:py-10">
         <div className="mx-auto flex w-full max-w-xl items-center justify-between">
           {back ? (
@@ -37,7 +37,7 @@ export default function Screen({
         </div>
         <div className="mx-auto w-full max-w-xl lg:my-auto">{field}</div>
       </header>
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1 bg-paper">
         <Nav />
         <main className="mx-auto max-w-xl px-6 pb-32 pt-8 lg:pb-16 lg:pt-10">
           {children}

@@ -28,11 +28,19 @@
 [data-phase="2"] { --field: #1b6547; --onfield: #ffffff; }
 [data-phase="3"] { --field: #f2b632; --onfield: #2a1c02; }
 
+/* Safari tints its bars from the page background, so match the phase colour. */
+body:has([data-phase="0"]) { background: #5b1f4b; }
+body:has([data-phase="1"]) { background: #2b3f9e; }
+body:has([data-phase="2"]) { background: #1b6547; }
+body:has([data-phase="3"]) { background: #f2b632; }
 html, body { background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
 
 @layer components {
+  /* iPhone Safari gives date boxes their own width, which can run off screen. */
+  input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 54px; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   .field { background: var(--field); color: var(--onfield); transition: background-color .5s, color .5s; }
   .field-soft { color: color-mix(in srgb, var(--onfield) 78%, var(--field)); }
   .btn { @apply flex min-h-[54px] w-full items-center justify-center rounded-full px-6 text-[17px] font-semibold transition active:scale-[.98]; }
@@ -43,6 +51,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .h-section { @apply text-[22px] font-bold tracking-[-0.02em]; }
   .row { @apply flex min-h-[64px] w-full items-center gap-4 border-b border-line py-3 text-left; }
   .input { @apply w-full rounded-2xl border-0 bg-sunk px-4 py-3.5 text-[17px] text-ink; }
+  .input-onfield { color-scheme: dark; border: 2px solid color-mix(in srgb, var(--onfield) 40%, transparent); background: transparent; color: var(--onfield); }
   .link { @apply underline decoration-1 underline-offset-4; }
 }
 
