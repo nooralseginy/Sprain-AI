@@ -17,7 +17,7 @@ export default function LogPage() {
   const [photoId, setPhotoId] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const saved = useRef<string>();
+  const saved = useRef<string | undefined>(undefined);
   const today = data?.today;
 
   useEffect(() => {
